@@ -18,6 +18,15 @@
                                会问各窗口 workspace）
   edit --first <文件>          没有 hook 时也开在窗口里：取 --list 的第一个（也就是最新的
                                那个），不提问、不读 stdin（要自己挑用 --interactive）
+  edit --from "<文本>"         从文本里抠出路径 / 链接并打开（不是把 "<文本>" 当文件名）：
+                               先认链接（scheme:// / mailto: / tel:），再认 段/段/末段 形式的
+                               路径（可带 :行[:列]），剥掉首尾标点，按"带行号 > 存在 > 链接 >
+                               绝对但不存在 > 相对不存在"挑最该开的那一个。
+                               边界：路径至少要有一级 /（正文里的裸文件名 a.txt 不认，免得把
+                               顺口提到的 foo.py 也当成目标）；挑中"绝对但不存在"的照样交给
+                               IDE —— 宁可在编辑器里报不存在，也别静默什么都不开。
+                               不和 --list / --init / --interactive / --prune / --usage 一起
+                               用，也不收额外文件参数
   edit --prune                 清掉死掉的 vscode-ipc socket（没人 bind 的那些；
                                只删 $XDG_RUNTIME_DIR / $TMPDIR / hook 所在目录里的，
                                挨个打印它的创建时间和路径；--dry-run 只看不删）
@@ -2709,6 +2718,8 @@ def positional_token(a: str) -> Token:
 URL_RE = re.compile(SCHEME_RE + r'[^\s)\]}>"\']*')
 # --from 抠路径：可选前导 /，再 段/段/.../末段，结尾可接 :行[:列]。
 # 同一结构覆盖绝对、./ ../ 相对、带/无扩展名相对；字符集含 % @ ~ , 等真实路径字符。
+# 代价是**至少要有一级 /**：正文里的裸文件名（a.txt）不认 —— 宁可漏抠，也别把
+# "报错信息里提到的 foo.py" 当成用户要开的文件。
 PATH_RE = re.compile(r'/?(?:[\w.\-/%$+@=,~]+/)+[\w.\-/%$+@=,~]+(?::\d+){0,2}')
 LEAD_PUNCT = re.compile(r'^[\[\(\{<]+')
 TRAIL_PUNCT = re.compile(r'[)\]}>.,;]+$')
@@ -3084,8 +3095,10 @@ def build_args():
                         choices=COLOR_CHOICES,
                         help='给窗口表和 --debug 的日志上色：不传=auto（仅终端），'
                              '省略取值=always（强制，如 | less -R），never=关闭')
-    parser.add_argument('--from', dest='scrape', nargs=1, metavar='TEXT',
-                        help='从后面的文本里抠出路径 / 链接并打开（不是把 TEXT 当文件）')
+    parser.add_argument('--from', dest='scrape', metavar='TEXT',
+                        help='从后面的文本里抠出路径 / 链接并打开（不是把 TEXT 当文件）；'
+                             '只认带 / 的路径和带 scheme 的链接，'
+                             '挑中绝对但不存在的一样交给 IDE')
 
     flags, args = parser.parse_known_args()
 
@@ -3134,15 +3147,16 @@ def main():
 
     color_out, color_err = setup_logging(flags.debug, flags.color)
 
-    # --prune 和打开文件无关，放在最早：它不碰 tokens，也不该被后面那些检查影响
-    if flags.scrape:
+    # --from 先把自由文本换成它挑中的那一个目标，再往下走：后面那套位置参数分类、
+    # 目录 / 文件判定不该对一段正文跑一遍（它也不收额外文件参数，形状不对当场报错）
+    if flags.scrape is not None:               # 给了就是字符串，空串也进（下面报"没认出"）
         if flags.list or flags.init or flags.interactive or flags.prune or flags.usage:
             sys.exit('edit --from 不和 --list / --init / --interactive / --prune / --usage 一起用')
 
         if args:
             sys.exit('edit --from 不接受额外文件参数')
 
-        targets = extract_targets(flags.scrape[0])
+        targets = extract_targets(flags.scrape)
         if not targets:
             sys.exit('edit --from: 没从输入里认出路径/链接')
 
@@ -3150,6 +3164,7 @@ def main():
         assert chosen is not None              # 上面已保证 targets 非空
         args = [chosen]
 
+    # --prune 和打开文件无关，先办：它不碰 tokens，也不该被后面那些检查影响
     if flags.prune:
         if args:
             sys.exit('edit --prune 不接受文件参数')
