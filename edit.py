@@ -1634,6 +1634,10 @@ def wait_but_no_file(tokens):
     (False, None)
     >>> wait_but_no_file(normalize(['--wait', 'a.txt:12']))  # 带行号文件也是文件
     (False, None)
+    >>> wait_but_no_file(normalize(['-w', '-d', 'a.txt', 'b.txt']))  # git difftool 的形状
+    (False, None)
+    >>> wait_but_no_file(normalize(['-w', '-d', '/tmp', '/var']))   # 两个目录：仍算误用
+    (True, '-w')
     """
 
     wait_flag = has_file = False
@@ -1641,8 +1645,14 @@ def wait_but_no_file(tokens):
         match t:
             case ('opt', flag, 'wait', _):
                 wait_flag = flag
-            case ('opt', _, _, _):
-                pass
+            case ('opt', _, _, values):
+                # -d / -m 的取值收在 opt token 里（OPTIONS 里只有这两项带取值），
+                # 而它们就是文件：git difftool 调的正是 `-w -d "$LOCAL" "$REMOTE"`
+                # （-w 在前，-d 的两个取值才跟得紧）。不认它就会把正常的 diff 误判成
+                # "没有文件可等"。目录仍然不算 —— `git difftool -d` 传的是两个目录，
+                # 那种等不出 marker（见上面）
+                if any(not os.path.isdir(v) for v in values):
+                    has_file = True
             case ('file', _) | ('goto', _, _, _):  # 带行号文件也是文件
                 has_file = True
             # 有意不算文件：目录、链接、认不出的参数、别的选项
