@@ -151,7 +151,7 @@ logger = logging.getLogger(__name__)
 # 吞掉的失败时，最需要知道的正是"谁吞的"（file:line 也正好是终端里能点的形状）
 TIME_FORMAT = '%(asctime)s.%(msecs)03d'
 LOG_FORMAT = '{t} %(levelMark)s %(message)s'.format(t=TIME_FORMAT)
-LOG_FORMAT_DEBUG = LOG_FORMAT + ' [%(filePath)s:%(lineno)d #%(funcName)s]'
+LOG_FORMAT_DEBUG = LOG_FORMAT + ' [%(filePath)s:%(lineno)d]'
 
 # 着色版（--color 生效时才用）：时间戳与位置压暗、级别按"越严重越亮"上色、正文不着色。
 # levelMark 由下面的 LevelMark 注入（连尖括号一起上色），所以两个版本都写 %(levelMark)s。
