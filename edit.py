@@ -352,7 +352,7 @@ PROC = '/proc'
 # vim 系, 使用 +行号 跳转
 # nano / emacs 系同样用 +行号，单开一类是因为列号写法不同（见 EMIT）
 
-CODE_LIKE = ('code', 'buddycn', 'trae-cn', 'cursor',)
+CODE_LIKE = ('code', 'buddycn', 'trae-cn', 'qoder-cn', 'cursor',)
 VIM_LIKE  = ('vim', 'nvim', 'vi',)
 
 CLI_KIND = {}
@@ -365,6 +365,7 @@ for i in CODE_LIKE:
     CLI_KIND[i]   = CLI_KIND_CODE
 CLI_KIND['buddy'] = CLI_KIND_CODE
 CLI_KIND['trae'] = CLI_KIND_CODE
+CLI_KIND['qoder'] = CLI_KIND_CODE
 
 for i in VIM_LIKE:
     CLI_KIND[i] = CLI_KIND_VIM

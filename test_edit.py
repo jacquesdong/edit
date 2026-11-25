@@ -711,6 +711,59 @@ class CliKindTest(EditCase):
             self.assertIsNone(edit.find_env_cli())
 
 
+class CodeLikeCliTest(EditCase):
+    """CODE_LIKE 里每个名字都按 code 系：按 basename 分类、按名字能从 PATH 找到"""
+
+    def make_fake_cli(self, name):
+        bindir = os.path.join(self.dir, 'bin', name)
+        os.makedirs(bindir)
+        cli = os.path.join(bindir, name)
+
+        with open(cli, 'w') as f:
+            f.write('#!/bin/sh\nprintf "%s" "$*" > "$FAKE_CLI_OUT"\nexit 7\n')
+        os.chmod(cli, 0o755)
+
+        return bindir, cli
+
+    def test_kind(self):
+        """CODE_LIKE 及别名都归 code 系，行号写 --goto"""
+
+        for name, kind in edit.CLI_KIND.items():
+            if kind != edit.CLI_KIND_CODE:
+                continue
+
+            with self.subTest(name):
+                self.assertEqual(edit.cli_kind('/usr/bin/' + name),
+                                 edit.CLI_KIND_CODE)
+
+        self.assertEqual(edit.cli_argv(['a.txt:12:3'], edit.CLI_KIND_CODE),
+                         ['--goto', 'a.txt:12:3'])
+
+    def test_find_path_cli(self):
+        """CODE_LIKE 里每个名字都能按名字在 PATH 里找到"""
+
+        for name in edit.CODE_LIKE:
+            with self.subTest(name):
+                bindir, cli = self.make_fake_cli(name)
+
+                with patch.dict(os.environ, {'PATH': bindir}, clear=True):
+                    self.assertEqual(edit.find_path_cli(), [cli])
+
+    def test_cli_path_goto(self):
+        """按名字点名（EDIT_CLI）时，带行号的文件交出去仍是 --goto"""
+
+        for name in edit.CODE_LIKE:
+            with self.subTest(name):
+                bindir, _ = self.make_fake_cli(name)
+                proc = self.run_edit(self.a + ':12:3', extra_env={
+                    'EDIT_CLI': name,
+                    'PATH': bindir + os.pathsep + os.environ.get('PATH', ''),
+                })
+
+                self.assertEqual(proc.returncode, 7, proc.stderr)   # 假 CLI 退 7 = 真被调用
+                self.assertEqual(self.cli_args(), '--goto ' + self.a + ':12:3')
+
+
 class DryRunTest(EditCase):
     """--dry-run：能直连时打 JSON，翻不了时打命令行"""
 
