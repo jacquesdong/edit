@@ -88,7 +88,7 @@ fzf 拉不起来 / 报错 / 选中的行认不出编号，才落回"列编号 + 
 1. **直连窗口 socket**（有 `VSCODE_IPC_HOOK_CLI` 时）：往 socket POST 一个 JSON
    —— `{"type":"open","fileURIs":[…],"gotoLineMode":…}`，行号按 VS Code 的写法拼在
    URI 里（`file:///x.py:12:3`，冒号不转义）。协议是从 `remote-cli`（`out/server-cli.js`）
-   抓包对出来的，字段与它逐字节一致；回复只认 HTTP 200。
+   抓包对出来的，除 `gotoLineMode` 外逐字段一致（见 NOTES）；回复只认 HTTP 200。
    这条路径不需要 PATH 里有 `remote-cli`，也不起 node。
 2. **remote-cli**：没有 socket（桌面版），或参数翻不了（未知选项 / `-m` 的取值
    没给够 / 无参数）时，照旧找 `code` / `buddycn` / `trae-cn` 去开。
