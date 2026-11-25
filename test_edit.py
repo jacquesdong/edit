@@ -1928,10 +1928,22 @@ class OpenExternalTest(ProcCase):
             self.assertEqual(edit.find_browser(), [shutil.which('true'), '-a'])
 
     def test_browser_pointing_at_itself_is_skipped(self):
-        """BROWSER 是 'edit' 时跳过：没有窗口可直连会一圈圈 exec 回自己"""
+        """BROWSER 指向自身时跳过：没有窗口可直连会一圈圈 exec 回自己"""
 
-        with patch.dict(os.environ, {'BROWSER': 'edit'}):
+        with patch.dict(os.environ, {'BROWSER': EDIT}):
             with patch.object(edit, 'OPENERS', ()):     # 断掉兜底，结果才是确定的
+                self.assertIsNone(edit.find_browser())
+
+    def test_browser_name_resolving_to_self_is_skipped(self):
+        """BROWSER='edit' 解析到自身时也跳过（自建软链，不依赖 PATH 里那份是谁）"""
+        bindir = os.path.join(self.dir, 'bin')
+        os.mkdir(bindir)
+        os.symlink(EDIT, os.path.join(bindir, 'edit'))
+        env = {'BROWSER': 'edit',
+               'PATH': bindir + os.pathsep + os.environ.get('PATH', '')}
+
+        with patch.dict(os.environ, env):
+            with patch.object(edit, 'OPENERS', ()):
                 self.assertIsNone(edit.find_browser())
 
     def test_file_url_opens_local_file(self):

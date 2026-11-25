@@ -2916,8 +2916,8 @@ def find_browser() -> list[str] | None:
     >>> os.environ['BROWSER'] = 'true -a'
     >>> find_browser() == [shutil.which('true'), '-a']
     True
-    >>> os.environ['BROWSER'] = 'edit'             # 是自己：跳过，别自己调自己
-    >>> find_browser() is None or os.path.basename(find_browser()[0]) != 'edit'
+    >>> os.environ['BROWSER'] = EDIT_SELF          # 是自己：跳过，别自己调自己
+    >>> find_browser() is None
     True
     >>> os.environ['BROWSER'] = '/opt/codebuddy/bin/helpers/browser.sh'  # IDE 自家的
     >>> find_browser() is None or os.path.basename(find_browser()[0]) != 'browser.sh'
