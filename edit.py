@@ -147,8 +147,8 @@ import logging
 # 调用点，栈的行号能定位到是哪一步；单调用点的栈只有自己一帧，加了纯粹是噪音。
 logger = logging.getLogger(__name__)
 
-# 日志格式：LOG_FORMAT_DEBUG 就是常规格式再挂一段 [文件:行号 函数] —— 排查那几条被
-# 吞掉的失败时，最需要知道的正是"谁吞的"（file:line 也正好是终端里能点的形状）
+# 日志格式：LOG_FORMAT_DEBUG 就是常规格式再挂一段 [文件:行号] —— 排查那几条被
+# 吞掉的失败时，最需要知道的正是"谁吞的"（file:line 也正好是终端里能点的形状）。
 TIME_FORMAT = '%(asctime)s.%(msecs)03d'
 LOG_FORMAT = '{t} %(levelMark)s %(message)s'.format(t=TIME_FORMAT)
 LOG_FORMAT_DEBUG = LOG_FORMAT + ' [%(filePath)s:%(lineno)d]'
@@ -162,21 +162,19 @@ LOG_FORMAT_DEBUG = LOG_FORMAT + ' [%(filePath)s:%(lineno)d]'
 # - 级别阶梯 D 38;5;24 → I 38;5;65 → W 33 → E 31：不用 2;34 / 2;32，因为不少主题会
 #   忽略 dim，退化成饱和 ANSI 色反而更亮；做成阶梯后级别一眼可分，正文仍是最亮的一档
 # - 窗口表里当前窗口那颗 * 用亮黄：一行里唯一要跳出来的东西
-# - funcName 用暗青 DIM_CYAN：与位置(GRAY)区分；logback 那边一行只有 logger.method 一处青，
-#   edit 这里仅 debug 段有 funcName，沿用 client.py 同款色相。logger 名 %(name)s 不显示——
-#   edit 是单模块脚本，logger 恒为 __main__/edit，染色纯噪音（同 client.py 移植时即有意省略）
+# - logger 名 %(name)s 不显示——edit 是单模块脚本，logger 恒为 __main__/edit，
+#   染色纯噪音（同 client.py 移植时即有意省略）
 GRAY      = '\x1b[38;5;244m'
 DIM_BLUE  = '\x1b[38;5;24m'
 DIM_GREEN = '\x1b[38;5;65m'
 YELLOW    = '\x1b[33m'
 RED       = '\x1b[31m'
-DIM_CYAN  = '\x1b[2;36m'   # funcName 用暗青，与位置(GRAY)区分、与 client.py 一致
 RESET     = '\x1b[0m'
 
 LOG_FORMAT_COLOR = '{g}{t}{r} %(levelMark)s %(message)s'.format(t=TIME_FORMAT, g=GRAY, r=RESET)
 LOG_FORMAT_COLOR_DEBUG = (
     LOG_FORMAT_COLOR
-    + ' {g}[%(filePath)s:%(lineno)d {c}#%(funcName)s{r}{g}]{r}'.format(g=GRAY, c=DIM_CYAN, r=RESET)
+    + ' {g}[%(filePath)s:%(lineno)d]{r}'.format(g=GRAY, r=RESET)
 )
 
 
