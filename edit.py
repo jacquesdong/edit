@@ -358,7 +358,6 @@ TERMINAL_BUNDLES = {
     'com.tencent.codebuddycn': 'buddycn',
     'cn.trae.app': 'trae-cn',
     'com.aliyun.lingma.ide': 'qoder-cn',
-    'com.todesktop.230313mzl4w4u92': 'cursor',
 }
 
 # 命令行工具分类
@@ -367,7 +366,7 @@ TERMINAL_BUNDLES = {
 # vim 系, 使用 +行号 跳转
 # nano / emacs 系同样用 +行号，单开一类是因为列号写法不同（见 EMIT）
 
-CODE_LIKE = ('code', 'buddycn', 'trae-cn', 'qoder-cn', 'cursor',)
+CODE_LIKE = ('code', 'buddycn', 'trae-cn', 'qoder-cn',)
 VIM_LIKE  = ('vim', 'nvim', 'vi',)
 
 CLI_KIND = {}

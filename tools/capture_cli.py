@@ -42,9 +42,9 @@ REPLY = (b'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n'
 
 
 def default_cli():
-    """PATH 里第一个能用的 CLI（code / buddycn / trae-cn / cursor）"""
+    """PATH 里第一个能用的 CLI（code / buddycn / trae-cn / qoder-cn）"""
 
-    for name in ('code', 'buddycn', 'trae-cn', 'cursor'):
+    for name in ('code', 'buddycn', 'trae-cn', 'qoder-cn'):
         cli = shutil.which(name)
         if cli:
             return cli
