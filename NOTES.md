@@ -257,6 +257,13 @@ NormalizeError）→ 退出 1，不交给 CLI。裸调用与只给 -r / -n 照�
 空发但都有定义。
 ```
 
+桌面端（macOS）没有 hook，也没有 `<安装目录>/bin/remote-cli`，回退到 CLI 时
+**先看终端宿主**：四家桌面端的集成终端都会注入自己的 `__CFBundleIdentifier`
+（code / buddycn / trae-cn / qoder-cn 实测分别带 `com.microsoft.VSCode` /
+`com.tencent.codebuddycn` / `cn.trae.app` / `com.aliyun.lingma.ide`；
+`TERM_PROGRAM` 一律是 `vscode`，分不出是谁），据此用对应 CLI 开在"你正身处"
+的那个窗口。`EDIT_CLI` 显式点名仍排在最前 —— 它是显式配置，不该被环境盖掉。
+
 带 `--interactive` 时先多一步：列出窗口让你挑，把挑中的 socket 写回
 `os.environ[IPC_HOOK]`，再走上面这张图 —— 所以"当前窗口"可以是挑出来的那个，
 且回退到 CLI 时它继承的也是同一个 hook（不用先 `--init` 导入）。

@@ -764,6 +764,59 @@ class CodeLikeCliTest(EditCase):
                 self.assertEqual(self.cli_args(), '--goto ' + self.a + ':12:3')
 
 
+class TerminalCliTest(EditCase):
+    """桌面端按 __CFBundleIdentifier 认终端宿主；EDIT_CLI 显式点名仍然优先"""
+
+    def fake_named_cli(self, name):
+        bindir = os.path.join(self.dir, name)
+        os.mkdir(bindir)
+        cli = os.path.join(bindir, name)
+
+        with open(cli, 'w') as f:
+            f.write('#!/bin/sh\nexit 7\n')
+        os.chmod(cli, 0o755)
+
+        return bindir, cli
+
+    def test_bundles(self):
+        """四家桌面端的 bundle id 都认得出来，认不出（含 TERM_PROGRAM=vscode）就是 None"""
+
+        for bundle, name in (('com.microsoft.VSCode', 'code'),
+                             ('com.tencent.codebuddycn', 'buddycn'),
+                             ('cn.trae.app', 'trae-cn'),
+                             ('com.aliyun.lingma.ide', 'qoder-cn')):
+            with self.subTest(bundle):
+                self.assertEqual(edit.terminal_cli({'__CFBundleIdentifier': bundle}), name)
+
+        self.assertIsNone(edit.terminal_cli({'TERM_PROGRAM': 'vscode'}))
+
+    def test_find_terminal_cli(self):
+        """宿主的 CLI 在 PATH 里：用它"""
+
+        bindir, cli = self.fake_named_cli('trae-cn')
+
+        with patch.dict(os.environ, {'__CFBundleIdentifier': 'cn.trae.app',
+                                     'PATH': bindir}, clear=True):
+            self.assertEqual(edit.find_terminal_cli(), [cli])
+
+    def test_find_terminal_cli_needs_path(self):
+        """认出了宿主但 PATH 里没有同名 CLI：None，交给后面几级"""
+
+        with patch.dict(os.environ, {'__CFBundleIdentifier': 'cn.trae.app',
+                                     'PATH': ''}, clear=True):
+            self.assertIsNone(edit.find_terminal_cli())
+
+    def test_user_cli_wins_over_terminal(self):
+        """EDIT_CLI 显式点名时宿主识别不参与（哪怕 PATH 里有宿主的 CLI）"""
+
+        bindir, _ = self.fake_named_cli('trae-cn')
+
+        with patch.dict(os.environ, {edit.EDIT_CLI: self.fake_cli,
+                                     '__CFBundleIdentifier': 'cn.trae.app',
+                                     'PATH': bindir}, clear=True):
+            self.assertEqual(edit.find_cli(), [self.fake_cli])
+
+
 class DryRunTest(EditCase):
     """--dry-run：能直连时打 JSON，翻不了时打命令行"""
 

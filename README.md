@@ -90,8 +90,10 @@ fzf 拉不起来 / 报错 / 选中的行认不出编号，才落回"列编号 + 
    URI 里（`file:///x.py:12:3`，冒号不转义）。协议是从 `remote-cli`（`out/server-cli.js`）
    抓包对出来的，除 `gotoLineMode` 外逐字段一致（见 NOTES）；回复只认 HTTP 200。
    这条路径不需要 PATH 里有 `remote-cli`，也不起 node。
-2. **remote-cli**：没有 socket（桌面版），或参数翻不了（未知选项 / `-m` 的取值
+2. **CLI**：没有 socket（桌面版），或参数翻不了（未知选项 / `-m` 的取值
    没给够 / 无参数）时，照旧找 `code` / `buddycn` / `trae-cn` 去开。
+   桌面上没有 remote-cli，按终端宿主的 `__CFBundleIdentifier` 认出当前 IDE、
+   用它自己的 CLI；`EDIT_CLI` 显式点名仍然优先，没配才走这条。
    直连失败也会回退到这里，并在 stderr 留一行提示。
 
 `-a` / `--wait` 空着（既没文件也没目录）算误用：`-d` 要 2 个文件、`-m` 要

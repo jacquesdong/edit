@@ -13,7 +13,7 @@
   edit --init fish | source    把 hook 和 remote-cli 目录导入当前 shell
   eval "$(edit --init bash)"   同上（bash / sh / dash）
 
-  EDIT_CLI=buddycn edit <文件>  点名用哪个 CLI（多个 IDE 都装着时有用，优先级最高）
+  EDIT_CLI=trae edit <文件>    点名用哪个 CLI（多个 IDE 都装着时有用，优先级最高）
   edit --list                  列出存活的 IDE 窗口（最新的排最前；只读、不读 stdin，
                                会问各窗口 workspace）
   edit --first <文件>          没有 hook 时也开在窗口里：取 --list 的第一个（也就是最新的
@@ -95,9 +95,15 @@
 因为 VS Code / CodeBuddy / Trae 是同一套 remote server，
 所以这里不需要知道当前到底是哪一个，也不需要五个不同的命令名。
 
+桌面版（macOS 的 code / buddycn / trae-cn / qoder-cn）没有 remote-cli，
+也不注入 VSCODE_IPC_HOOK_CLI：这时按终端宿主认出当前 IDE（__CFBundleIdentifier，
+见 terminal_cli），用它自己的 CLI 复用当前窗口 —— 多个 IDE 同时装着时，
+PATH 的顺序分不出你想开在哪个。EDIT_CLI 显式点名仍然优先；没配、也认不出
+宿主时，才按 PATH 的顺序挑。
+
 打开文件其实可以不走 CLI：窗口 socket 上就是个 HTTP + JSON 接口
 （{"type":"open",…} / {"type":"status"}，remote-cli 自己也是这么发的），
-所以有 socket 时直接发；桌面版没有这种 socket，才落回 remote-cli。
+所以有 socket 时直接发；桌面版没有这种 socket，才落回终端宿主自己的 CLI。
 
 --wait 也是直连：先 mkstemp 一个空 marker，把它的路径放在报文的
 waitMarkerFilePath 里，窗口在文件被关掉时删掉它，我们等它消失 —— 和
@@ -133,7 +139,7 @@ import time
 import urllib.parse
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Literal, NamedTuple, NoReturn, TypeAlias, TypedDict
+from typing import Callable, Literal, Mapping, NamedTuple, NoReturn, TypeAlias, TypedDict
 
 import logging
 
@@ -344,6 +350,17 @@ SOCK_PREFIX = 'vscode-ipc-'
 # /proc 的根：find_sockets 全程只从这里读，测试可以把它指到假目录
 PROC = '/proc'
 
+# 集成终端宿主（macOS 的 __CFBundleIdentifier）→ 它自己的 CLI 名。
+# 桌面版没有 remote-cli，而 VS Code / Qoder / Trae 都把 TERM_PROGRAM 设成
+# vscode，光看它分不出是谁，所以得按 bundle id 认（四家桌面端实测都带这个变量）。
+TERMINAL_BUNDLES = {
+    'com.microsoft.VSCode': 'code',
+    'com.tencent.codebuddycn': 'buddycn',
+    'cn.trae.app': 'trae-cn',
+    'com.aliyun.lingma.ide': 'qoder-cn',
+    'com.todesktop.230313mzl4w4u92': 'cursor',
+}
+
 # 命令行工具分类
 #
 # VS Code 系，写它自己的命令行时用 --goto 跳转
@@ -526,6 +543,48 @@ def find_remote_cli():
         if cli:
             return [cli,]
 
+def terminal_cli(env: Mapping[str, str] | None = None) -> str | None:
+    """当前集成终端是谁开的 → 那个 IDE 的 CLI 名（认不出返回 None）
+
+    桌面版 IDE 会把自己的 bundle id 注入终端环境（macOS 的 __CFBundleIdentifier）。
+
+    >>> terminal_cli({'__CFBundleIdentifier': 'com.microsoft.VSCode'})
+    'code'
+    >>> terminal_cli({'__CFBundleIdentifier': 'cn.trae.app'})
+    'trae-cn'
+    >>> terminal_cli({'__CFBundleIdentifier': 'com.aliyun.lingma.ide'})
+    'qoder-cn'
+    >>> terminal_cli({'__CFBundleIdentifier': 'com.tencent.codebuddycn'})
+    'buddycn'
+    >>> terminal_cli({'TERM_PROGRAM': 'vscode'}) is None      # 三家都这么写，分不出
+    True
+    >>> terminal_cli({}) is None
+    True
+    """
+
+    e = os.environ if env is None else env
+
+    return TERMINAL_BUNDLES.get(e.get('__CFBundleIdentifier', ''))
+
+def find_terminal_cli():
+    """桌面端：按终端宿主认出当前 IDE，用它自己的 CLI；认不出 / PATH 里没有就 None
+
+    多个 IDE 同时装着时（macOS 常见：code / buddycn / trae-cn / qoder-cn 都在
+    PATH 里），按 CODE_LIKE 的顺序只会永远挑到 code。有 socket 时轮不到它
+    （排在 find_remote_cli 之后），这里只服务没有 hook、也没有 remote-cli 的桌面端。
+    """
+
+    name = terminal_cli()
+    if not name:
+        return None
+
+    cli = shutil.which(name)
+    if not cli:
+        logger.debug('终端宿主是 %s，但 PATH 里没有同名 CLI', name)
+        return None
+
+    return [cli,]
+
 def find_path_cli():
     for i in CODE_LIKE:
         cli = shutil.which(i)
@@ -564,6 +623,7 @@ def find_user_cli():
 
     多个 IDE 同时装着时（macOS 常见：code / buddycn / trae-cn 都在 PATH 里），
     靠 CODE_LIKE 的顺序挑不出来，这时用它点名，例如 EDIT_CLI='code -n'。
+    没配时，桌面端还会按终端宿主认出当前 IDE（见 find_terminal_cli）。
 
     设了却解析不到就直接报错退出：显式配置不该被静默忽略。
     """
@@ -581,18 +641,21 @@ def find_user_cli():
 def find_cli():
     """取 命令行编辑工具
 
-    1. EDIT_CLI 显式指定的。
+    1. EDIT_CLI 显式指定的（优先级最高）。
 
     2. 终端里 PATH 通常就含 <安装目录>/bin/remote-cli，而且排在很前面，
     如果这个目录下有可执行文件，就用它。
 
-    3. 如果 PATH 里没有，就看看 CODE_LIKE 中的哪个命令行在 PATH 里，
+    3. 桌面端既没有 hook 也没有 remote-cli：按终端宿主认出当前 IDE，用它自己的
+    CLI（在谁的终端里跑就开在谁那里；见 find_terminal_cli）。
+
+    4. 如果 PATH 里没有，就看看 CODE_LIKE 中的哪个命令行在 PATH 里，
     如果能找到，就用它。
 
-    4. 如果 PATH 里没有，就看看 VISUAL 和 EDITOR 环境变量，
+    5. 如果 PATH 里没有，就看看 VISUAL 和 EDITOR 环境变量，
     如果有，就用它（可带参数，如 EDITOR='vim -u NONE'）。
 
-    5. 什么都没有，就按 VIM_LIKE 的顺序兜底（nvim / vim / vi）
+    6. 什么都没有，就按 VIM_LIKE 的顺序兜底（nvim / vim / vi）
 
     返回 argv 列表 [cli, 附加参数...]，找不到返回 None：调用方直接把它拼在
     用户参数前面交给 os.execv（os.execv 不查 PATH，所以第一个元素是绝对路径）。
@@ -601,6 +664,7 @@ def find_cli():
     finders = (
         find_user_cli,
         find_remote_cli,
+        find_terminal_cli,
         find_path_cli,
         find_env_cli,
         find_fallback_cli,
