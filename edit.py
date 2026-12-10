@@ -324,7 +324,7 @@ EDIT_SELF = os.path.realpath(__file__)
 # 显式点名用哪个 CLI 打开文件（命令名或路径，可带参数），挑 CLI 时优先级最高；
 EDIT_CLI = 'EDIT_CLI'
 
-# 兜底偏好：CODE_LIKE 里想先试的 CLI 名（只调 PATH 扫描顺序，不在 PATH 里就跳过）
+# 兜底偏好：code 系里想先试的 CLI 名（只调 PATH 扫描顺序，不在 PATH 里就跳过）
 EDIT_TRY = 'EDIT_TRY'
 
 # 挑窗口时不想用 fzf 就设成 ENV_OFF 那套（'' / 0 / false / off / no / n / never，
@@ -591,7 +591,8 @@ def find_terminal_cli():
 def find_path_cli():
     """PATH 里的 CLI：按 CODE_LIKE 顺序，EDIT_TRY 点名的先试
 
-    EDIT_TRY 只收 CODE_LIKE 里的名字，解析不到 / 不在 PATH 里都静默照旧；
+    EDIT_TRY 只收 code 系 CLI 名（含 trae / buddy / qoder 这些别名，见 CLI_KIND），
+    解析不到 / 不在 PATH 里都静默照旧；
     它不参与前面几级（remote-cli / 终端宿主），所以只是兜底偏好，不是硬指定。
     """
 
@@ -599,10 +600,10 @@ def find_path_cli():
     preferred = os.environ.get(EDIT_TRY, '').strip()
 
     if preferred:
-        if preferred in CODE_LIKE:
+        if CLI_KIND.get(preferred) == CLI_KIND_CODE:
             names = (preferred,) + tuple(i for i in CODE_LIKE if i != preferred)
         else:
-            logger.debug('%s=%s 不在 CODE_LIKE 里，忽略', EDIT_TRY, preferred)
+            logger.debug('%s=%s 不是 code 系 CLI，忽略', EDIT_TRY, preferred)
 
     for i in names:
         cli = shutil.which(i)

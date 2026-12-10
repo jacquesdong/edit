@@ -95,8 +95,9 @@ fzf 拉不起来 / 报错 / 选中的行认不出编号，才落回"列编号 + 
    没给够 / 无参数）时，照旧找 `code` / `buddycn` / `trae-cn` 去开。
    桌面上没有 remote-cli，按终端宿主的 `__CFBundleIdentifier` 认出当前 IDE、
    用它自己的 CLI；`EDIT_CLI` 显式点名仍然优先，没配才走这条。
-   都没认出、落到 PATH 扫描时，`EDIT_TRY=<CODE_LIKE 里的名字>` 把那个 CLI
-   提到最前（不在 PATH 里就照旧，不报错）；它不盖过上面两级自动识别。
+   都没认出、落到 PATH 扫描时，`EDIT_TRY=<code 系 CLI 名>`（含 trae / buddy /
+   qoder 这类别名）把那个 CLI 提到最前（不在 PATH 里就照旧，不报错）；
+   它不盖过上面两级自动识别。
    直连失败也会回退到这里，并在 stderr 留一行提示。
 
 `-a` / `--wait` 空着（既没文件也没目录）算误用：`-d` 要 2 个文件、`-m` 要

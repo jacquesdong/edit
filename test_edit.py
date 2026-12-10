@@ -769,8 +769,18 @@ class CodeLikeCliTest(EditCase):
                                      'PATH': bindir}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
 
+    def test_find_path_cli_accepts_alias(self):
+        """EDIT_TRY 也收 code 系别名（trae / buddy / qoder），不再只认 CODE_LIKE"""
+
+        first, cli = self.make_fake_cli('trae')
+        second, _ = self.make_fake_cli(edit.CODE_LIKE[0])
+
+        with patch.dict(os.environ, {edit.EDIT_TRY: 'trae',
+                                     'PATH': first + os.pathsep + second}, clear=True):
+            self.assertEqual(edit.find_path_cli(), [cli])
+
     def test_find_path_cli_ignores_unknown_try(self):
-        """EDIT_TRY 不是 CODE_LIKE 里的名字：忽略，不当成路径或参数"""
+        """EDIT_TRY 不是 code 系 CLI 名：忽略，不当成路径或参数"""
 
         bindir, cli = self.make_fake_cli(edit.CODE_LIKE[0])
 

@@ -264,9 +264,9 @@ NormalizeError）→ 退出 1，不交给 CLI。裸调用与只给 -r / -n 照�
 `TERM_PROGRAM` 一律是 `vscode`，分不出是谁），据此用对应 CLI 开在"你正身处"
 的那个窗口。`EDIT_CLI` 显式点名仍排在最前 —— 它是显式配置，不该被环境盖掉。
 
-`EDIT_TRY=<CODE_LIKE 里的名字>` 是软偏好：只在走到第 4 级 PATH 扫描时把点名的
-CLI 提到最前，不在 PATH 里就照原顺序继续，不报错；remote-cli 与宿主识别都不受
-它影响。硬指定与软偏好的分界就是"解析不到时报错还是静默继续"。
+`EDIT_TRY=<code 系 CLI 名>`（含 trae / buddy / qoder 这类别名）是软偏好：只在走到
+第 4 级 PATH 扫描时把点名的 CLI 提到最前，不在 PATH 里就照原顺序继续，不报错；
+remote-cli 与宿主识别都不受它影响。硬指定与软偏好的分界就是"解析不到时报错还是静默继续"。
 
 带 `--interactive` 时先多一步：列出窗口让你挑，把挑中的 socket 写回
 `os.environ[IPC_HOOK]`，再走上面这张图 —— 所以"当前窗口"可以是挑出来的那个，
