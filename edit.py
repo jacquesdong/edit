@@ -14,6 +14,7 @@
   eval "$(edit --init bash)"   同上（bash / sh / dash）
 
   EDIT_CLI=trae edit <文件>    点名用哪个 CLI（多个 IDE 都装着时有用，优先级最高）
+  EDIT_TRY=trae edit <文件>    兜底偏好：PATH 里先试它，没装就照原顺序，不报错
   edit --list                  列出存活的 IDE 窗口（最新的排最前；只读、不读 stdin，
                                会问各窗口 workspace）
   edit --first <文件>          没有 hook 时也开在窗口里：取 --list 的第一个（也就是最新的
@@ -323,6 +324,9 @@ EDIT_SELF = os.path.realpath(__file__)
 # 显式点名用哪个 CLI 打开文件（命令名或路径，可带参数），挑 CLI 时优先级最高；
 EDIT_CLI = 'EDIT_CLI'
 
+# 兜底偏好：CODE_LIKE 里想先试的 CLI 名（只调 PATH 扫描顺序，不在 PATH 里就跳过）
+EDIT_TRY = 'EDIT_TRY'
+
 # 挑窗口时不想用 fzf 就设成 ENV_OFF 那套（'' / 0 / false / off / no / n / never，
 # 大小写不敏感）—— 和 EDIT_DEBUG 同一个判据（env_flag），不在这儿写死取值
 EDIT_FZF = 'EDIT_FZF'
@@ -585,7 +589,22 @@ def find_terminal_cli():
     return [cli,]
 
 def find_path_cli():
-    for i in CODE_LIKE:
+    """PATH 里的 CLI：按 CODE_LIKE 顺序，EDIT_TRY 点名的先试
+
+    EDIT_TRY 只收 CODE_LIKE 里的名字，解析不到 / 不在 PATH 里都静默照旧；
+    它不参与前面几级（remote-cli / 终端宿主），所以只是兜底偏好，不是硬指定。
+    """
+
+    names: tuple[str, ...] = CODE_LIKE
+    preferred = os.environ.get(EDIT_TRY, '').strip()
+
+    if preferred:
+        if preferred in CODE_LIKE:
+            names = (preferred,) + tuple(i for i in CODE_LIKE if i != preferred)
+        else:
+            logger.debug('%s=%s 不在 CODE_LIKE 里，忽略', EDIT_TRY, preferred)
+
+    for i in names:
         cli = shutil.which(i)
         if cli:
             return [cli,]
@@ -649,7 +668,7 @@ def find_cli():
     CLI（在谁的终端里跑就开在谁那里；见 find_terminal_cli）。
 
     4. 如果 PATH 里没有，就看看 CODE_LIKE 中的哪个命令行在 PATH 里，
-    如果能找到，就用它。
+    如果能找到，就用它（EDIT_TRY 点名的先试，见 find_path_cli）。
 
     5. 如果 PATH 里没有，就看看 VISUAL 和 EDITOR 环境变量，
     如果有，就用它（可带参数，如 EDITOR='vim -u NONE'）。

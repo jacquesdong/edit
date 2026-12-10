@@ -749,6 +749,35 @@ class CodeLikeCliTest(EditCase):
                 with patch.dict(os.environ, {'PATH': bindir}, clear=True):
                     self.assertEqual(edit.find_path_cli(), [cli])
 
+    def test_find_path_cli_prefers_edit_try(self):
+        """EDIT_TRY 点名的 CLI 先试，哪怕它在 CODE_LIKE 里排得靠后"""
+
+        preferred = edit.CODE_LIKE[1]
+        first, cli = self.make_fake_cli(preferred)
+        second, _ = self.make_fake_cli(edit.CODE_LIKE[0])
+
+        with patch.dict(os.environ, {edit.EDIT_TRY: preferred,
+                                     'PATH': first + os.pathsep + second}, clear=True):
+            self.assertEqual(edit.find_path_cli(), [cli])
+
+    def test_find_path_cli_try_not_found_continues(self):
+        """EDIT_TRY 点名的不在 PATH 里：照 CODE_LIKE 顺序继续，不报错"""
+
+        bindir, cli = self.make_fake_cli(edit.CODE_LIKE[0])
+
+        with patch.dict(os.environ, {edit.EDIT_TRY: edit.CODE_LIKE[-1],
+                                     'PATH': bindir}, clear=True):
+            self.assertEqual(edit.find_path_cli(), [cli])
+
+    def test_find_path_cli_ignores_unknown_try(self):
+        """EDIT_TRY 不是 CODE_LIKE 里的名字：忽略，不当成路径或参数"""
+
+        bindir, cli = self.make_fake_cli(edit.CODE_LIKE[0])
+
+        with patch.dict(os.environ, {edit.EDIT_TRY: '/bin/true -n',
+                                     'PATH': bindir}, clear=True):
+            self.assertEqual(edit.find_path_cli(), [cli])
+
     def test_cli_path_goto(self):
         """按名字点名（EDIT_CLI）时，带行号的文件交出去仍是 --goto"""
 
@@ -815,6 +844,17 @@ class TerminalCliTest(EditCase):
                                      '__CFBundleIdentifier': 'cn.trae.app',
                                      'PATH': bindir}, clear=True):
             self.assertEqual(edit.find_cli(), [self.fake_cli])
+
+    def test_edit_try_does_not_override_terminal(self):
+        """EDIT_TRY 只调 PATH 兜底顺序，终端宿主识别仍优先"""
+
+        hostdir, host = self.fake_named_cli('trae-cn')
+        trydir, _ = self.fake_named_cli(edit.CODE_LIKE[-1])
+
+        with patch.dict(os.environ, {edit.EDIT_TRY: edit.CODE_LIKE[-1],
+                                     '__CFBundleIdentifier': 'cn.trae.app',
+                                     'PATH': hostdir + os.pathsep + trydir}, clear=True):
+            self.assertEqual(edit.find_cli(), [host])
 
 
 class DryRunTest(EditCase):

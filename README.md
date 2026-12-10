@@ -26,6 +26,7 @@ edit --init fish | source    把 hook 和 remote-cli 目录导入当前 shell
 eval "$(edit --init bash)"   同上（bash / sh / dash）
 
 EDIT_CLI=buddycn edit <文件>  点名用哪个 CLI（多个 IDE 都装着时有用，优先级最高）
+EDIT_TRY=buddycn edit <文件>  兜底偏好：PATH 里先试它，没装就照原顺序，不报错
 edit --list                  列出存活的 IDE 窗口（最新的排最前；每行带 socket 创建时间，
                              用来区分同一窗口的多个 socket；只读、不读 stdin，会问各
                              窗口 workspace）
@@ -94,6 +95,8 @@ fzf 拉不起来 / 报错 / 选中的行认不出编号，才落回"列编号 + 
    没给够 / 无参数）时，照旧找 `code` / `buddycn` / `trae-cn` 去开。
    桌面上没有 remote-cli，按终端宿主的 `__CFBundleIdentifier` 认出当前 IDE、
    用它自己的 CLI；`EDIT_CLI` 显式点名仍然优先，没配才走这条。
+   都没认出、落到 PATH 扫描时，`EDIT_TRY=<CODE_LIKE 里的名字>` 把那个 CLI
+   提到最前（不在 PATH 里就照旧，不报错）；它不盖过上面两级自动识别。
    直连失败也会回退到这里，并在 stderr 留一行提示。
 
 `-a` / `--wait` 空着（既没文件也没目录）算误用：`-d` 要 2 个文件、`-m` 要
