@@ -779,6 +779,28 @@ class CodeLikeCliTest(EditCase):
                                      'PATH': first + os.pathsep + second}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
 
+    def test_find_path_cli_logs_gui_preference(self):
+        """--debug 能看出 EDIT_GUI 是否设置：点名了写进日志，没设 / 认不出不写"""
+
+        bindir, _ = self.make_fake_cli(edit.CODE_LIKE[0])
+
+        with patch.dict(os.environ, {'PATH': bindir}, clear=True):
+            with self.assertNoLogs(edit.logger, level='DEBUG'):
+                edit.find_path_cli()
+
+        with patch.dict(os.environ, {edit.EDIT_GUI: '/bin/true -n',
+                                     'PATH': bindir}, clear=True):
+            with self.assertLogs(edit.logger, level='DEBUG') as logs:
+                edit.find_path_cli()
+            self.assertTrue(any('不是 code 系 CLI，忽略' in m for m in logs.output))
+
+        with patch.dict(os.environ, {edit.EDIT_GUI: 'buddy',
+                                     'PATH': bindir}, clear=True):
+            with self.assertLogs(edit.logger, level='DEBUG') as logs:
+                edit.find_path_cli()
+            self.assertTrue(any('EDIT_GUI=buddy，PATH 里优先试它' in m
+                                for m in logs.output))
+
     def test_find_path_cli_ignores_unknown_gui(self):
         """EDIT_GUI 不是 code 系 CLI 名：忽略，不当成路径或参数"""
 

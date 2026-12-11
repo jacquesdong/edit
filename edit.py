@@ -606,6 +606,7 @@ def find_path_cli():
 
     if preferred:
         if CLI_KIND.get(preferred) == CLI_KIND_CODE:
+            logger.debug('%s=%s，PATH 里优先试它', EDIT_GUI, preferred)
             names = (preferred,) + tuple(i for i in CODE_LIKE if i != preferred)
         else:
             logger.debug('%s=%s 不是 code 系 CLI，忽略', EDIT_GUI, preferred)
