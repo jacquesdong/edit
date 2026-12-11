@@ -71,6 +71,8 @@ exec "<server>/node" "<server>/out/server-cli.js" buddycn 5.0.0 <commit> buddycn
 
 对「不再重复追加」够用：`WW()` 判重看 `.codebuddy/bin` 子串，注释行里仍有这个子串。但 wrapper 和注释行都还在，不算清干净；要彻底不再生成走 1.6。
 
+注意：这条只适用于远端服务端的 `WW()` 子串判重。本机桌面端还有另一套 `xd()` 整块判重，单纯注释会失效，见问题 2.3。
+
 ### 1.5 `command -v buddycn` 指向 stable 的 `bin/remote-cli/buddycn`，这个 PATH 哪来的？
 
 与 1.1 是两套机制：
@@ -102,3 +104,40 @@ Uninstall **不会**删 1.1 已追加的两行，需手动清理（当前为注�
 
 - CodeBuddy 终端里 `command -v buddycn` 仍指向 stable 的 `bin/remote-cli/buddycn`（**有 hook**，是 `find_remote_cli()` 能正确认出的结构）；
 - 普通 ssh / 干净登录 shell 里没有 `buddycn`——正是 1.5 与 1.2 的差别，也正是这个问题消失的条件。
+
+---
+
+## 问题 2：本机 macOS 也有 `~/.codebuddy/bin/buddycn`，但和问题 1 不是一回事
+
+**归属**：CodeBuddy 桌面端 Shell Command 静默安装，不是远程 server wrapper。
+
+**现象**：本机 `~/.codebuddy/bin/buddycn` 是指向 `<appRoot>/bin/code` 的 symlink（普通用户属主），不是 1.2 的 sh wrapper；`command -v buddycn` 实际命中用户手动建的 `/usr/local/bin/buddycn`。所以 `edit` 的 heuristic 不会撞到缺 hook 的 `server-cli.js`。
+
+### 2.1 什么时候装的
+
+- 2026-09-16 15:34:54（birth = mtime = ctime）：首次启动 App 约 4 分钟后、手工建 `/usr/local/bin/buddycn` 后约 2 分钟，由 `installShellCommandSilently()` 以普通用户身份 `symlink()` 创建。
+- symlink 属主是普通用户，排除了命令面板的提权安装（那条走 osascript，会是 root 属主）。
+- 当天日志未留存（App 日志最早 2026-12-09），具体 UI 触发推断为首次打开 IDE 终端 / shell integration。
+
+### 2.2 为什么 `~/.profile` / `~/.bashrc` 没动
+
+- 桌面端 `ensurePathInShellConfig()` 按 `$SHELL` 选文件：本机 `UserShell=/bin/zsh`，只写 `~/.zshrc`；只有 bash 才选 `~/.bash_profile` / `~/.bashrc`。
+- 配置和 symlink 是一次性静默安装做的，后续 `xd()` 有模块级缓存 `_t` / `Je`，同一 pty host 进程不再重试；不会周期性同步到用户配置。
+
+### 2.3 注释掉为什么还会再写，怎么挡住两套判重
+
+- `ensurePathInShellConfig()`（`main.js`）：只要文件含 `/Users/Jacques/.codebuddy/bin` 子串就跳过，注释行能挡住它。
+- `xd()`（`ptyHostMain.js`）：要求整块原文存在才算已配置：
+  ```sh
+  # Added by CodeBuddy CN
+  export PATH="/Users/Jacques/.codebuddy/bin:$PATH"
+  ```
+  单纯给 export 行加 `#` 会失去匹配，下次新 pty host 进程会再追加未注释版本。
+- 当前做法：用不执行分支保留整块原文，让两套判重都命中：
+  ```sh
+  if false; then
+  # Added by CodeBuddy CN
+  export PATH="/Users/Jacques/.codebuddy/bin:$PATH"
+  fi
+  ```
+  实测 `source ~/.zshrc` 后 `PATH` 不含 `~/.codebuddy/bin`，`command -v buddycn` 仍是 `/usr/local/bin/buddycn`。注意这套依赖 App 当前文案；文案变了需按新块再包一层。
