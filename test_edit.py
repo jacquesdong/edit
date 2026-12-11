@@ -749,44 +749,73 @@ class CodeLikeCliTest(EditCase):
                 with patch.dict(os.environ, {'PATH': bindir}, clear=True):
                     self.assertEqual(edit.find_path_cli(), [cli])
 
-    def test_find_path_cli_prefers_edit_try(self):
-        """EDIT_TRY 点名的 CLI 先试，哪怕它在 CODE_LIKE 里排得靠后"""
+    def test_find_path_cli_prefers_gui(self):
+        """EDIT_GUI 点名的 CLI 先试，哪怕它在 CODE_LIKE 里排得靠后"""
 
         preferred = edit.CODE_LIKE[1]
         first, cli = self.make_fake_cli(preferred)
         second, _ = self.make_fake_cli(edit.CODE_LIKE[0])
 
-        with patch.dict(os.environ, {edit.EDIT_TRY: preferred,
+        with patch.dict(os.environ, {edit.EDIT_GUI: preferred,
                                      'PATH': first + os.pathsep + second}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
 
-    def test_find_path_cli_try_not_found_continues(self):
-        """EDIT_TRY 点名的不在 PATH 里：照 CODE_LIKE 顺序继续，不报错"""
+    def test_find_path_cli_gui_not_found_continues(self):
+        """EDIT_GUI 点名的不在 PATH 里：照 CODE_LIKE 顺序继续，不报错"""
 
         bindir, cli = self.make_fake_cli(edit.CODE_LIKE[0])
 
-        with patch.dict(os.environ, {edit.EDIT_TRY: edit.CODE_LIKE[-1],
+        with patch.dict(os.environ, {edit.EDIT_GUI: edit.CODE_LIKE[-1],
                                      'PATH': bindir}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
 
     def test_find_path_cli_accepts_alias(self):
-        """EDIT_TRY 也收 code 系别名（trae / buddy / qoder），不再只认 CODE_LIKE"""
+        """EDIT_GUI 也收 code 系别名（trae / buddy / qoder），不再只认 CODE_LIKE"""
 
         first, cli = self.make_fake_cli('trae')
         second, _ = self.make_fake_cli(edit.CODE_LIKE[0])
 
-        with patch.dict(os.environ, {edit.EDIT_TRY: 'trae',
+        with patch.dict(os.environ, {edit.EDIT_GUI: 'trae',
                                      'PATH': first + os.pathsep + second}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
 
-    def test_find_path_cli_ignores_unknown_try(self):
-        """EDIT_TRY 不是 code 系 CLI 名：忽略，不当成路径或参数"""
+    def test_find_path_cli_ignores_unknown_gui(self):
+        """EDIT_GUI 不是 code 系 CLI 名：忽略，不当成路径或参数"""
 
         bindir, cli = self.make_fake_cli(edit.CODE_LIKE[0])
 
-        with patch.dict(os.environ, {edit.EDIT_TRY: '/bin/true -n',
+        with patch.dict(os.environ, {edit.EDIT_GUI: '/bin/true -n',
                                      'PATH': bindir}, clear=True):
             self.assertEqual(edit.find_path_cli(), [cli])
+
+    def test_find_cli_gui_skips_editor(self):
+        """EDIT_GUI 开着：$EDITOR 不再参与，没有 code 系 CLI 就是 None"""
+
+        with patch.dict(os.environ, {edit.EDIT_GUI: '1',
+                                     edit.EDIT_CLI: '',
+                                     'VISUAL': '', 'EDITOR': '/bin/true',
+                                     'PATH': ''}, clear=True):
+            self.assertIsNone(edit.find_cli())
+
+    def test_find_cli_gui_skips_vim_fallback(self):
+        """EDIT_GUI 开着：PATH 里只有 vim 也不算，宁可不找到"""
+
+        bindir, _ = self.make_fake_cli('vim')
+
+        with patch.dict(os.environ, {edit.EDIT_GUI: '1',
+                                     edit.EDIT_CLI: '',
+                                     'VISUAL': '', 'EDITOR': '',
+                                     'PATH': bindir}, clear=True):
+            self.assertIsNone(edit.find_cli())
+
+    def test_find_cli_gui_off_keeps_editor(self):
+        """EDIT_GUI=0 算关（同 EDIT_DEBUG）：照旧退回 $EDITOR"""
+
+        with patch.dict(os.environ, {edit.EDIT_GUI: '0',
+                                     edit.EDIT_CLI: '',
+                                     'VISUAL': '', 'EDITOR': '/bin/true',
+                                     'PATH': ''}, clear=True):
+            self.assertEqual(edit.find_cli(), ['/bin/true'])
 
     def test_cli_path_goto(self):
         """按名字点名（EDIT_CLI）时，带行号的文件交出去仍是 --goto"""
@@ -855,15 +884,15 @@ class TerminalCliTest(EditCase):
                                      'PATH': bindir}, clear=True):
             self.assertEqual(edit.find_cli(), [self.fake_cli])
 
-    def test_edit_try_does_not_override_terminal(self):
-        """EDIT_TRY 只调 PATH 兜底顺序，终端宿主识别仍优先"""
+    def test_gui_does_not_override_terminal(self):
+        """EDIT_GUI 只调 PATH 兜底顺序，终端宿主识别仍优先"""
 
         hostdir, host = self.fake_named_cli('trae-cn')
-        trydir, _ = self.fake_named_cli(edit.CODE_LIKE[-1])
+        guidir, _ = self.fake_named_cli(edit.CODE_LIKE[-1])
 
-        with patch.dict(os.environ, {edit.EDIT_TRY: edit.CODE_LIKE[-1],
+        with patch.dict(os.environ, {edit.EDIT_GUI: edit.CODE_LIKE[-1],
                                      '__CFBundleIdentifier': 'cn.trae.app',
-                                     'PATH': hostdir + os.pathsep + trydir}, clear=True):
+                                     'PATH': hostdir + os.pathsep + guidir}, clear=True):
             self.assertEqual(edit.find_cli(), [host])
 
 
@@ -1002,6 +1031,19 @@ class FallbackTest(EditCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)   # 找不到 cli 报错退出
         self.assertIn('找不到 cli', proc.stderr)
         self.assertIsNone(self.cli_args(), '不该回退到任何 CLI')
+
+    def test_gui_only_without_cli_exits(self):
+        """EDIT_GUI 开着又没有 code 系 CLI：报错说清跳过了 $EDITOR / vim"""
+
+        proc = self.run_edit(
+            self.a,
+            extra_env={'EDIT_GUI': '1', 'EDITOR': '/bin/true',
+                       'EDIT_CLI': '', 'PATH': ''},
+        )
+
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn('找不到 GUI cli', proc.stderr)
+        self.assertIsNone(self.cli_args(), 'EDIT_GUI 开着不该回退到 $EDITOR')
 
 
     def test_from_opens_goto_via_socket(self):

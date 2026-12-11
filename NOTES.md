@@ -264,9 +264,24 @@ NormalizeError）→ 退出 1，不交给 CLI。裸调用与只给 -r / -n 照�
 `TERM_PROGRAM` 一律是 `vscode`，分不出是谁），据此用对应 CLI 开在"你正身处"
 的那个窗口。`EDIT_CLI` 显式点名仍排在最前 —— 它是显式配置，不该被环境盖掉。
 
-`EDIT_TRY=<code 系 CLI 名>`（含 trae / buddy / qoder 这类别名）是软偏好：只在走到
-第 4 级 PATH 扫描时把点名的 CLI 提到最前，不在 PATH 里就照原顺序继续，不报错；
-remote-cli 与宿主识别都不受它影响。硬指定与软偏好的分界就是"解析不到时报错还是静默继续"。
+`EDIT_GUI` 是"只要 GUI"这一个诉求的两半。一半是偏好：取值是 code 系 CLI 名（含
+trae / buddy / qoder 这类别名）时，走到第 4 级 PATH 扫描把那一个提到最前，不在 PATH
+里就照原顺序继续、不报错。另一半是硬门：设了（且不在 ENV_OFF 里，判据同 `EDIT_DEBUG`）
+就整级跳过第 5、6 级 —— `$VISUAL` / `$EDITOR` 与 vim 系兜底都不再参与，一个 code 系
+CLI 都没有就显式报错，而不是静默把人扔进终端 vim。remote-cli、宿主识别、`EDIT_CLI`
+都不受它影响：前两个本来就是 GUI，`EDIT_CLI` 是显式配置，不该被环境盖掉。
+"不报错"只针对取值解析不到，不是针对"一个 GUI 都没有" —— 后者是明确的配置失配，
+宁可报错也别悄悄变卦。
+
+`$VISUAL` / `$EDITOR` 是用户配给 `git commit`、`crontab -e` 这类"不知道该用什么
+编辑器"的场景的（多半就是 vim / nano），`edit` 有自己的明确偏好，`EDIT_GUI` 说只要 GUI
+时更不该去读它们，连"按 kind 过滤、只收 code 系"都不做 —— 那等于拿别人工具的配置来
+替自己拿主意。机制上这一级本来也轮不到：`split_cmd` 把首词交给 `shutil.which`，
+`EDITOR='code --wait'` 要求 `code` 已在自己的 PATH 里，而第 4 级的 PATH 扫描排在前面、
+会先选中它 —— PATH 里一个 code 系都没有时，`$EDITOR` 里也解析不出 code 系。只剩两种
+窄情况会差：`$EDITOR` 写绝对路径（`which` 对带目录分隔符的参数不查 PATH），或点的是
+CODE_LIKE 之外的 code 系 CLI（code-insiders / codium）；两者都能用 `EDIT_CLI` 明确
+表达，不值得为此在 GUI 模式里给这一级开分支。
 
 带 `--interactive` 时先多一步：列出窗口让你挑，把挑中的 socket 写回
 `os.environ[IPC_HOOK]`，再走上面这张图 —— 所以"当前窗口"可以是挑出来的那个，
